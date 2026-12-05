@@ -29,6 +29,7 @@ import {
     BarChartOutlined,
     AccountBookOutlined,
     InboxOutlined,
+    TrophyOutlined,
 } from "@ant-design/icons";
 import { NAV_MENUS } from "../Utils/navMenu";
 import hasAnyPermission from "../Utils/Permissions";
@@ -66,6 +67,7 @@ const MENU_ICONS = {
     "report-purchase-payables": AccountBookOutlined,
     "report-customers": TeamOutlined,
     "report-stock": BarChartOutlined,
+    "report-employee-performance": TrophyOutlined,
 };
 
 export function resolveMenuSelectedKey(url) {

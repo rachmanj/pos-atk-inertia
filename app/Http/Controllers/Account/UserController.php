@@ -82,6 +82,7 @@ class UserController extends Controller
             'password' => 'nullable|string|confirmed|min:8',
             'roles' => 'required|array',
             'roles.*' => 'exists:roles,name',
+            'monthly_sales_target' => 'nullable|integer|min:0',
         ]);
 
         $user = User::findOrFail($id);
@@ -90,13 +91,18 @@ class UserController extends Controller
             'name' => $request->name,
             'username' => $request->username,
             'email' => $request->email,
+            'monthly_sales_target' => $request->has('monthly_sales_target')
+                && $request->input('monthly_sales_target') !== null
+                && $request->input('monthly_sales_target') !== ''
+                ? (int) $request->monthly_sales_target
+                : null,
         ];
 
         if ($request->password != '') {
             $data['password'] = Hash::make($request->password);
         }
 
-        $user->update($data);
+        $user->forceFill($data)->save();
 
         $user->syncRoles($request->roles);
 

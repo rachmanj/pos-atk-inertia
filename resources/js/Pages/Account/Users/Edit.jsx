@@ -20,6 +20,7 @@ import {
     UserOutlined,
 } from "@ant-design/icons";
 import getRoleLabel from "../../../Utils/role";
+import { formatRupiah } from "../../../Utils/format";
 
 const { Title } = Typography;
 
@@ -30,6 +31,9 @@ export default function UserEdit() {
     const [username, setUsername] = useState(user.username);
     const [email, setEmail] = useState(user.email);
     const [telegramId, setTelegramId] = useState(user.telegram_id ?? null);
+    const [monthlySalesTarget, setMonthlySalesTarget] = useState(
+        user.monthly_sales_target ?? null,
+    );
     const [password, setPassword] = useState("");
     const [passwordConfirmation, setPasswordConfirmation] = useState("");
     const [rolesData, setRolesData] = useState(
@@ -48,6 +52,7 @@ export default function UserEdit() {
                 username,
                 email,
                 telegram_id: telegramId,
+                monthly_sales_target: monthlySalesTarget,
                 password,
                 password_confirmation: passwordConfirmation,
                 roles: rolesData,
@@ -151,6 +156,46 @@ export default function UserEdit() {
                                         value={telegramId}
                                         onChange={setTelegramId}
                                         placeholder="Contoh: 123456789"
+                                        controls={false}
+                                    />
+                                </Form.Item>
+                            </Col>
+                        </Row>
+
+                        <Row gutter={16}>
+                            <Col xs={24} md={12}>
+                                <Form.Item
+                                    label="Target Omzet Bulanan"
+                                    name="monthly_sales_target"
+                                    validateStatus={
+                                        errors.monthly_sales_target
+                                            ? "error"
+                                            : ""
+                                    }
+                                    help={
+                                        errors.monthly_sales_target ||
+                                        "Dipakai untuk kolom pencapaian target di laporan Kinerja Karyawan."
+                                    }
+                                >
+                                    <InputNumber
+                                        style={{ width: "100%" }}
+                                        min={0}
+                                        step={100000}
+                                        placeholder="Belum ditetapkan"
+                                        value={monthlySalesTarget}
+                                        onChange={(value) =>
+                                            setMonthlySalesTarget(
+                                                value ?? null,
+                                            )
+                                        }
+                                        formatter={(value) =>
+                                            value != null && value !== ""
+                                                ? formatRupiah(value)
+                                                : ""
+                                        }
+                                        parser={(value) =>
+                                            value?.replace(/\D/g, "")
+                                        }
                                         controls={false}
                                     />
                                 </Form.Item>

@@ -24,6 +24,7 @@ use App\Http\Controllers\Account\TransactionHistoryController;
 use App\Http\Controllers\Account\ReturnTransactionController;
 use App\Http\Controllers\Account\ExpenseController;
 use App\Http\Controllers\Account\SalesReportController;
+use App\Http\Controllers\Account\EmployeePerformanceController;
 use App\Http\Controllers\Account\ShiftSalesReportController;
 use App\Http\Controllers\Account\ProfitReportController;
 use App\Http\Controllers\Account\StockReportController;
@@ -433,6 +434,10 @@ Route::middleware(['auth'])
         Route::get('/reports/consignment/export', [ConsignmentReportController::class, 'export'])
             ->middleware('permission:reports.consignment')
             ->name('reports.consignment.export');
+
+        Route::get('/reports/employee-performance', [EmployeePerformanceController::class, 'index'])
+            ->middleware('permission:reports.employee_performance')
+            ->name('reports.employee_performance');
 
         Route::resource('/expenses', ExpenseController::class)
             ->except(['show'])

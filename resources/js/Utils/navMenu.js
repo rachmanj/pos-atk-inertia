@@ -41,6 +41,7 @@ export const NAV_MENUS = [
     { id: 'report-customers', label: 'Laporan Pelanggan',  group: 'Laporan',              permission: 'reports.customers',        href: '/account/reports/customers' },
     { id: 'report-stock',    label: 'Laporan Stok',        group: 'Laporan',              permission: 'reports.stock',            href: '/account/reports/stock' },
     { id: 'report-consignment', label: 'Laporan Konsinyasi', group: 'Laporan',           permission: 'reports.consignment',    href: '/account/reports/consignment' },
+    { id: 'report-employee-performance', label: 'Kinerja Karyawan', group: 'Laporan', permission: 'reports.employee_performance', href: '/account/reports/employee-performance' },
     { id: 'roles',         label: 'Role',                group: 'Pengaturan Sistem',    permission: 'roles.index',              href: '/account/roles' },
     { id: 'users',         label: 'User',                group: 'Pengaturan Sistem',    permission: 'users.index',              href: '/account/users' },
     { id: 'settings',      label: 'Store Settings',      group: 'Pengaturan Sistem',    permission: 'settings.index',           href: '/account/settings' },
