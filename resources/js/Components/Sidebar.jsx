@@ -19,6 +19,7 @@ import {
     UndoOutlined,
     ClockCircleOutlined,
     MoneyCollectOutlined,
+    ProfileOutlined,
     ReconciliationOutlined,
     LineChartOutlined,
     ScheduleOutlined,
@@ -67,6 +68,7 @@ const MENU_ICONS = {
     "report-purchase-payables": AccountBookOutlined,
     "report-customers": TeamOutlined,
     "report-stock": BarChartOutlined,
+    "report-consignment": ProfileOutlined,
     "report-employee-performance": TrophyOutlined,
 };
 
