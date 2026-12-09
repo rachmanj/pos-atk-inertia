@@ -482,7 +482,7 @@ beli &lt;produk&gt; &lt;qty&gt; [di &lt;ref&gt;] @&lt;biaya per unit&gt;
 /saldo — cek saldo PPOB
 /topup &lt;nominal&gt; [catatan] — top up saldo PPOB (admin)
 /shift — status shift saat ini
-/laporan — ringkasan penjualan hari ini
+/laporan — ringkasan penjualan hari ini (toko + PPOB)
 /pending — transfer belum dikonfirmasi
 /konfirmasi — konfirmasi transfer pending
 /batal — batalkan pending

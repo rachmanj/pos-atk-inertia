@@ -366,6 +366,17 @@ class TelegramPosQueryService
             return '📊 Belum ada penjualan hari ini (' . $todayStart->format('d/m/Y') . ').';
         }
 
+        $ppobQuery = (clone $query)
+            ->join('transaction_details as td', 'transactions.id', '=', 'td.transaction_id')
+            ->join('products as p', 'p.id', '=', 'td.product_id')
+            ->where('p.product_type', 'ppob');
+
+        $ppobOmzet = (int) (clone $ppobQuery)->sum('td.subtotal');
+        $ppobProfit = (int) (clone $ppobQuery)->sum(DB::raw('td.subtotal - (td.buy_price * td.qty)'));
+        $ppobTransactionCount = (int) (clone $ppobQuery)->distinct()->count('td.transaction_id');
+        $storeOmzet = $totalSales - $ppobOmzet;
+        $ppobBalance = (int) (PpobAccount::activeAccount()?->current_balance ?? 0);
+
         return implode("\n", [
             '📊 <b>Laporan Penjualan Hari Ini</b>',
             'Tanggal: ' . $todayStart->format('d/m/Y'),
@@ -379,6 +390,13 @@ class TelegramPosQueryService
             '📱 Digital: ' . TelegramFormatter::idr($digitalSales),
             '📲 QRIS: ' . TelegramFormatter::idr($qrisSales),
             '🏦 Transfer: ' . TelegramFormatter::idr($transferSales),
+            '',
+            '🧾 <b>PPOB</b>',
+            'Transaksi PPOB: ' . $ppobTransactionCount,
+            'Omzet PPOB: <b>' . TelegramFormatter::idr($ppobOmzet) . '</b>',
+            'Omzet Toko: ' . TelegramFormatter::idr($storeOmzet),
+            'Laba PPOB: ' . TelegramFormatter::idr($ppobProfit),
+            'Saldo PPOB: ' . TelegramFormatter::idr($ppobBalance),
         ]);
     }
 

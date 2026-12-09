@@ -4,7 +4,9 @@ namespace Tests\Feature\Telegram;
 
 use App\Models\PpobAccount;
 use App\Models\Transaction;
+use App\Models\TransactionDetail;
 use App\Services\Telegram\TelegramBotClient;
+use App\Services\Telegram\TelegramFormatter;
 use App\Services\Telegram\TelegramPosQueryService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
@@ -152,6 +154,50 @@ class TelegramPosCommandsTest extends TestCase
         $this->assertStringContainsString('Laporan Penjualan', $message);
         $this->assertStringContainsString('Rp 25.000', $message);
         $this->assertStringContainsString('Total transaksi: 1', $message);
+    }
+
+    public function test_laporan_includes_ppob_summary_alongside_store_sales(): void
+    {
+        $user = $this->createCashierUser();
+        $physical = $this->createPhysicalProduct();
+        $this->createCompletedCashTransaction($user, $physical['product'], $physical['unit'], 1, 25_000);
+
+        $ppobCatalog = $this->createPpobProduct();
+        $ppobSubtotal = 30_000;
+        $ppobCost = 20_000;
+
+        $ppobTransaction = Transaction::create([
+            'cashier_id' => $user->id,
+            'invoice' => 'TRX-PPOB-LAP-' . uniqid(),
+            'cash' => $ppobSubtotal,
+            'change' => 0,
+            'discount' => 0,
+            'grand_total' => $ppobSubtotal,
+            'payment_method' => 'cash',
+            'payment_status' => 'paid',
+            'status' => 'completed',
+            'paid_at' => now(),
+        ]);
+
+        TransactionDetail::create([
+            'transaction_id' => $ppobTransaction->id,
+            'product_id' => $ppobCatalog['product']->id,
+            'conversion_factor' => 1,
+            'qty' => 1,
+            'price' => $ppobSubtotal,
+            'buy_price' => $ppobCost,
+            'subtotal' => $ppobSubtotal,
+            'ppob_cost' => $ppobCost,
+            'admin_fee' => $ppobSubtotal - $ppobCost,
+        ]);
+
+        $message = $this->queryService->handleLaporan($user);
+
+        $this->assertStringContainsString('🧾 <b>PPOB</b>', $message);
+        $this->assertStringContainsString('Omzet PPOB:', $message);
+        $this->assertStringContainsString('Omzet Toko:', $message);
+        $this->assertStringContainsString(TelegramFormatter::idr($ppobSubtotal), $message);
+        $this->assertStringContainsString('Transaksi PPOB: 1', $message);
     }
 
     public function test_webhook_handles_cari_command_for_linked_user(): void
