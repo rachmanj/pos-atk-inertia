@@ -1,4 +1,4 @@
-Status: fase 1 & fase 2 SELESAI & terverifikasi (12 Des 2026) — commit 0a45cb1 (fase 1) & commit fase 2 di bawah; BELUM di-deploy ke VPS produksi. Default terpakai: menu "Daftar Belanja", batas stok menipis = setting stock_alert.threshold (10).
+Status: fase 1 & fase 2 SELESAI & terverifikasi + LIVE di vasia.sbs (12 Des 2026) — commit 0a45cb1 (fase 1), cacc48a (fase 2); build aset sudah dijalankan. Fase 3 (riwayat + CSV) belum dikerjakan, menunggu perintah. Default terpakai: menu "Daftar Belanja", batas stok menipis = setting stock_alert.threshold (10).
 
 # Spec: Daftar Belanja (catatan barang yang akan dibeli)
 
