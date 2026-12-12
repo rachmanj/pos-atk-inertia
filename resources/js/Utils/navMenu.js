@@ -17,6 +17,7 @@ export const NAV_MENUS = [
     { id: 'transactions',  label: 'Riwayat Transaksi',   group: 'Penjualan',            permission: 'transactions.index',       href: '/account/transactions' },
     { id: 'returns',       label: 'Retur Customer',      group: 'Penjualan',            permission: 'returns.index',            href: '/account/returns' },
     { id: 'expenses',      label: 'Pengeluaran',         group: 'Penjualan',            permission: 'expenses.index',           href: '/account/expenses' },
+    { id: 'restock-list',  label: 'Daftar Belanja',      group: 'Penjualan',            permission: 'restock_lists.index',      href: '/account/restock-list' },
     { id: 'categories',    label: 'Category',            group: 'Master Data',          permission: 'categories.index',         href: '/account/categories' },
     { id: 'suppliers',     label: 'Suppliers',           group: 'Master Data',          permission: 'suppliers.index',          href: '/account/suppliers' },
     { id: 'customers',     label: 'Customers',           group: 'Master Data',          permission: 'customers.index',          href: '/account/customers' },

@@ -31,6 +31,7 @@ import {
     AccountBookOutlined,
     InboxOutlined,
     TrophyOutlined,
+    ShoppingOutlined,
 } from "@ant-design/icons";
 import { NAV_MENUS } from "../Utils/navMenu";
 import hasAnyPermission from "../Utils/Permissions";
@@ -58,6 +59,7 @@ const MENU_ICONS = {
     transactions: FileTextOutlined,
     returns: UndoOutlined,
     expenses: MoneyCollectOutlined,
+    "restock-list": ShoppingOutlined,
     "report-sales": LineChartOutlined,
     "report-shift-sales": ScheduleOutlined,
     "report-product": StarOutlined,

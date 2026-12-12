@@ -23,6 +23,7 @@ use App\Http\Controllers\Account\TransactionController;
 use App\Http\Controllers\Account\TransactionHistoryController;
 use App\Http\Controllers\Account\ReturnTransactionController;
 use App\Http\Controllers\Account\ExpenseController;
+use App\Http\Controllers\Account\RestockListController;
 use App\Http\Controllers\Account\SalesReportController;
 use App\Http\Controllers\Account\EmployeePerformanceController;
 use App\Http\Controllers\Account\ShiftSalesReportController;
@@ -445,4 +446,16 @@ Route::middleware(['auth'])
             ->middlewareFor(['create', 'store'], 'permission:expenses.create')
             ->middlewareFor(['edit', 'update'], 'permission:expenses.edit')
             ->middlewareFor('destroy', 'permission:expenses.delete');
+
+        Route::get('/restock-list', [RestockListController::class, 'index'])
+            ->middleware('permission:restock_lists.index')
+            ->name('restock-lists.index');
+
+        Route::post('/restock-list/items', [RestockListController::class, 'storeItem'])
+            ->middleware('permission:restock_lists.create')
+            ->name('restock-lists.items.store');
+
+        Route::delete('/restock-list/items/{item}', [RestockListController::class, 'destroyItem'])
+            ->middleware('permission:restock_lists.create')
+            ->name('restock-lists.items.destroy');
     });

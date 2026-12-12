@@ -1,4 +1,4 @@
-Status: draft — menunggu izin mulai dari Iwan (jangan menulis kode sebelum dia bilang "mulai").
+Status: fase 1 dikerjakan (izin mulai 11 Des 2026) — default yang dipakai karena dua konfirmasi belum dijawab: nama menu "Daftar Belanja" & batas stok menipis = setting `stock_alert.threshold` (10).
 
 # Spec: Daftar Belanja (catatan barang yang akan dibeli)
 
