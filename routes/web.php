@@ -458,4 +458,16 @@ Route::middleware(['auth'])
         Route::delete('/restock-list/items/{item}', [RestockListController::class, 'destroyItem'])
             ->middleware('permission:restock_lists.create')
             ->name('restock-lists.items.destroy');
+
+        Route::patch('/restock-list/items/{item}/state', [RestockListController::class, 'state'])
+            ->middleware('permission:restock_lists.check')
+            ->name('restock-lists.items.state');
+
+        Route::post('/restock-list/close', [RestockListController::class, 'close'])
+            ->middleware('permission:restock_lists.close')
+            ->name('restock-lists.close');
+
+        Route::post('/restock-list/low-stock', [RestockListController::class, 'lowStock'])
+            ->middleware('permission:restock_lists.create')
+            ->name('restock-lists.low-stock');
     });

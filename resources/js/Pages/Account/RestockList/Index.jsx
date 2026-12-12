@@ -25,12 +25,45 @@ const { Title, Text } = Typography;
 
 const MAX_SEARCH_RESULTS = 8;
 
+const GROUPS = [
+    { key: "pending", title: "Belum dibeli", state: "pending" },
+    { key: "bought", title: "Sudah dibeli", state: "bought" },
+    { key: "unavailable", title: "Tidak ada", state: "unavailable" },
+];
+
+function formatDateTime(value) {
+    if (!value) {
+        return "-";
+    }
+    const str = String(value).trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})/.exec(str);
+    const date = match
+        ? new Date(
+              Number(match[1]),
+              Number(match[2]) - 1,
+              Number(match[3]),
+              Number(match[4]),
+              Number(match[5]),
+              Number(match[6]),
+          )
+        : new Date(str);
+    if (Number.isNaN(date.getTime())) {
+        return str;
+    }
+    return date.toLocaleString("id-ID", {
+        dateStyle: "medium",
+        timeStyle: "short",
+    });
+}
+
 export default function RestockListIndex() {
     const {
         list = {},
         products = [],
         can = {},
         flash = {},
+        lowStockCount = 0,
+        threshold = 10,
     } = usePage().props;
 
     const loading = useInertiaLoading();
@@ -47,6 +80,21 @@ export default function RestockListIndex() {
 
     const isClosed = list.status === "closed";
     const items = list.items || [];
+
+    const itemsByState = useMemo(() => {
+        const grouped = {
+            pending: [],
+            bought: [],
+            unavailable: [],
+        };
+        for (const item of items) {
+            const key = item.state || "pending";
+            if (grouped[key]) {
+                grouped[key].push(item);
+            }
+        }
+        return grouped;
+    }, [items]);
 
     const filteredProducts = useMemo(() => {
         const term = productSearch.trim().toLowerCase();
@@ -113,6 +161,29 @@ export default function RestockListIndex() {
         });
     };
 
+    const patchState = (item, state) => {
+        router.patch(
+            `/account/restock-list/items/${item.id}/state`,
+            { state },
+            { preserveScroll: true },
+        );
+    };
+
+    const handleLowStock = () => {
+        router.post("/account/restock-list/low-stock", {}, { preserveScroll: true });
+    };
+
+    const handleCloseList = () => {
+        if (
+            !window.confirm(
+                "Tutup daftar belanja hari ini? Setelah ditutup, barang tidak bisa ditambah atau diubah statusnya.",
+            )
+        ) {
+            return;
+        }
+        router.post("/account/restock-list/close", {}, { preserveScroll: true });
+    };
+
     const displayName = (item) => {
         if (item.product?.title) {
             return item.product.title;
@@ -120,68 +191,149 @@ export default function RestockListIndex() {
         return item.name || "-";
     };
 
-    const columns = [
-        {
-            title: "No.",
-            width: 56,
-            align: "center",
-            render: (_, __, index) => index + 1,
-        },
-        {
-            title: "Nama Barang",
-            render: (_, record) => (
-                <Space direction="vertical" size={0}>
-                    <Text strong>{displayName(record)}</Text>
-                    {record.product && (
-                        <Text type="secondary" style={{ fontSize: 12 }}>
-                            Stok sekarang: {record.product.stock}{" "}
-                            {record.product.unit || ""}
-                        </Text>
-                    )}
-                </Space>
-            ),
-        },
-        {
-            title: "Satuan",
-            dataIndex: "unit",
-            width: 90,
-            render: (value, record) =>
-                value || record.product?.unit || "-",
-        },
-        {
-            title: "Qty",
-            dataIndex: "qty",
-            width: 72,
-            align: "center",
-        },
-        {
-            title: "Catatan",
-            dataIndex: "note",
-            responsive: ["md"],
-            render: (value) => value || "-",
-        },
-        {
-            title: "Diusulkan oleh",
-            responsive: ["sm"],
-            render: (_, record) => record.creator?.name || "-",
-        },
-        {
-            title: "Aksi",
-            width: 88,
-            align: "center",
-            render: (_, record) =>
-                record.can_delete && can.create && !isClosed ? (
-                    <Button
-                        danger
-                        size="small"
-                        icon={<DeleteOutlined />}
-                        onClick={() => handleDelete(record)}
-                    >
-                        Hapus
-                    </Button>
-                ) : null,
-        },
-    ];
+    const renderStockLine = (item) => {
+        if (!item.product) {
+            return null;
+        }
+        const stock = item.product.stock ?? 0;
+        const unit = item.product.unit || "";
+        const isLow = Number(stock) <= Number(threshold);
+        return (
+            <Space size={4} wrap>
+                <Text type="secondary" style={{ fontSize: 12 }}>
+                    Stok sekarang:
+                </Text>
+                {isLow ? (
+                    <Tag color="red" style={{ margin: 0, fontSize: 11 }}>
+                        {stock} {unit}
+                    </Tag>
+                ) : (
+                    <Text type="secondary" style={{ fontSize: 12 }}>
+                        {stock} {unit}
+                    </Text>
+                )}
+            </Space>
+        );
+    };
+
+    const buildColumns = (groupState) => {
+        const showCheckActions = can.check && !isClosed;
+
+        return [
+            {
+                title: "No.",
+                width: 56,
+                align: "center",
+                render: (_, __, index) => index + 1,
+            },
+            {
+                title: "Nama Barang",
+                render: (_, record) => (
+                    <Space direction="vertical" size={0}>
+                        <Text strong>{displayName(record)}</Text>
+                        {record.product && (
+                            <>
+                                <Text type="secondary" style={{ fontSize: 11 }}>
+                                    Produk master
+                                </Text>
+                                {renderStockLine(record)}
+                            </>
+                        )}
+                    </Space>
+                ),
+            },
+            {
+                title: "Satuan",
+                dataIndex: "unit",
+                width: 90,
+                render: (value, record) =>
+                    value || record.product?.unit || "-",
+            },
+            {
+                title: "Qty",
+                dataIndex: "qty",
+                width: 72,
+                align: "center",
+            },
+            {
+                title: "Catatan",
+                dataIndex: "note",
+                responsive: ["md"],
+                render: (value) => value || "-",
+            },
+            {
+                title: "Pengusul",
+                responsive: ["sm"],
+                render: (_, record) => record.creator?.name || "-",
+            },
+            {
+                title: "Aksi",
+                width: showCheckActions ? 220 : 88,
+                align: "center",
+                render: (_, record) => {
+                    const actions = [];
+
+                    if (showCheckActions) {
+                        if (groupState === "pending") {
+                            actions.push(
+                                <Button
+                                    key="bought"
+                                    size="small"
+                                    type="primary"
+                                    onClick={() => patchState(record, "bought")}
+                                >
+                                    Dibeli
+                                </Button>,
+                                <Button
+                                    key="unavailable"
+                                    size="small"
+                                    onClick={() =>
+                                        patchState(record, "unavailable")
+                                    }
+                                >
+                                    Tidak ada
+                                </Button>,
+                            );
+                        } else {
+                            actions.push(
+                                <Button
+                                    key="pending"
+                                    size="small"
+                                    onClick={() => patchState(record, "pending")}
+                                >
+                                    Batalkan
+                                </Button>,
+                            );
+                        }
+                    }
+
+                    if (
+                        record.can_delete &&
+                        can.create &&
+                        !isClosed
+                    ) {
+                        actions.push(
+                            <Button
+                                key="delete"
+                                danger
+                                size="small"
+                                icon={<DeleteOutlined />}
+                                onClick={() => handleDelete(record)}
+                            >
+                                Hapus
+                            </Button>,
+                        );
+                    }
+
+                    if (actions.length === 0) {
+                        return null;
+                    }
+
+                    return <Space size="small" wrap>{actions}</Space>;
+                },
+            },
+        ];
+    };
 
     const statusTag =
         list.status === "closed" ? (
@@ -189,6 +341,30 @@ export default function RestockListIndex() {
         ) : (
             <Tag color="green">Buka</Tag>
         );
+
+    const toolbar = (
+        <Space wrap>
+            {can.create && !isClosed ? (
+                <>
+                    <Button
+                        type="primary"
+                        icon={<PlusOutlined />}
+                        onClick={openModal}
+                    >
+                        Tambah Barang
+                    </Button>
+                    <Button onClick={handleLowStock}>
+                        Tambah dari Stok Menipis ({lowStockCount})
+                    </Button>
+                </>
+            ) : null}
+            {can.close && !isClosed ? (
+                <Button danger onClick={handleCloseList}>
+                    Tutup Daftar
+                </Button>
+            ) : null}
+        </Space>
+    );
 
     return (
         <>
@@ -210,17 +386,7 @@ export default function RestockListIndex() {
                                 {statusTag}
                             </Space>
                         }
-                        extra={
-                            can.create && !isClosed ? (
-                                <Button
-                                    type="primary"
-                                    icon={<PlusOutlined />}
-                                    onClick={openModal}
-                                >
-                                    Tambah Barang
-                                </Button>
-                            ) : null
-                        }
+                        extra={toolbar}
                     >
                         {flash.success && (
                             <Alert
@@ -231,6 +397,15 @@ export default function RestockListIndex() {
                             />
                         )}
 
+                        {isClosed && (list.closed_at || list.closed_by) && (
+                            <Alert
+                                type="warning"
+                                showIcon
+                                style={{ marginBottom: 16 }}
+                                message={`Daftar ditutup ${formatDateTime(list.closed_at)} oleh ${list.closed_by || "-"}.`}
+                            />
+                        )}
+
                         <Alert
                             type="info"
                             showIcon
@@ -238,16 +413,33 @@ export default function RestockListIndex() {
                             message="Daftar ini tidak menambah stok; catat pembelian di menu Pembelian Supplier."
                         />
 
-                        <Table
-                            rowKey="id"
-                            columns={columns}
-                            dataSource={items}
-                            pagination={false}
-                            locale={{
-                                emptyText: "Belum ada barang di daftar hari ini.",
-                            }}
-                            scroll={{ x: true }}
-                        />
+                        {items.length === 0 ? (
+                            <Text type="secondary">
+                                Belum ada barang di daftar hari ini.
+                            </Text>
+                        ) : (
+                            GROUPS.map((group) => {
+                                const groupItems = itemsByState[group.state];
+                                return (
+                                    <div key={group.key} style={{ marginBottom: 24 }}>
+                                        <Title level={5} style={{ marginBottom: 8 }}>
+                                            {group.title} ({groupItems.length})
+                                        </Title>
+                                        <Table
+                                            rowKey="id"
+                                            columns={buildColumns(group.state)}
+                                            dataSource={groupItems}
+                                            pagination={false}
+                                            locale={{
+                                                emptyText: "Tidak ada barang.",
+                                            }}
+                                            scroll={{ x: true }}
+                                            size="small"
+                                        />
+                                    </div>
+                                );
+                            })
+                        )}
                     </Card>
                 </Spin>
 

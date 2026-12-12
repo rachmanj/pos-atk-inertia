@@ -6,14 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\RestockList;
 use App\Models\RestockListItem;
-use App\Models\Setting;
+use App\Services\StockAlertService;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class RestockListController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, StockAlertService $stockAlertService)
     {
         $user = $request->user();
         $today = today();
@@ -22,6 +22,7 @@ class RestockListController extends Controller
 
         if ($list->exists) {
             $list->load([
+                'closedByUser:id,name',
                 'items' => fn ($query) => $query
                     ->with([
                         'product:id,title,stock,unit',
@@ -37,29 +38,39 @@ class RestockListController extends Controller
             ->limit(200)
             ->get(['id', 'title', 'stock', 'unit']);
 
-        $threshold = (int) (Setting::query()
-            ->where('key', 'stock_alert.threshold')
-            ->value('value') ?: 10);
+        $threshold = $stockAlertService->threshold();
+        $alertProductIds = $stockAlertService->alertProductIds();
 
-        $lowStockCount = Product::query()
-            ->where('is_active', true)
-            ->where('stock', '<=', $threshold)
-            ->count();
+        $lowStockCount = $alertProductIds === []
+            ? 0
+            : Product::query()
+                ->whereIn('id', $alertProductIds)
+                ->where('is_active', true)
+                ->where('stock', '<=', $threshold)
+                ->count();
 
         $items = $list->exists
             ? $list->items->map(fn (RestockListItem $item) => $this->serializeItem($item, $user))
             : collect();
 
+        $listPayload = [
+            'id' => $list->id,
+            'list_date' => ($list->list_date ?? $today)->toDateString(),
+            'status' => $list->exists ? $list->status : 'open',
+            'note' => $list->note,
+            'items' => $items->values()->all(),
+        ];
+
+        if ($list->exists && $list->status === 'closed') {
+            $listPayload['closed_at'] = $list->closed_at?->toDateTimeString();
+            $listPayload['closed_by'] = $list->closedByUser?->name;
+        }
+
         return Inertia::render('Account/RestockList/Index', [
-            'list' => [
-                'id' => $list->id,
-                'list_date' => ($list->list_date ?? $today)->toDateString(),
-                'status' => $list->exists ? $list->status : 'open',
-                'note' => $list->note,
-                'items' => $items->values()->all(),
-            ],
+            'list' => $listPayload,
             'products' => $products,
             'lowStockCount' => $lowStockCount,
+            'threshold' => $threshold,
             'can' => [
                 'create' => $user->can('restock_lists.create'),
                 'check' => $user->can('restock_lists.check'),
@@ -188,6 +199,128 @@ class RestockListController extends Controller
         $item->delete();
 
         return back()->with('success', 'Barang berhasil dihapus dari daftar.');
+    }
+
+    public function state(Request $request, RestockListItem $item)
+    {
+        $validated = $request->validate([
+            'state' => 'required|in:pending,bought,unavailable',
+        ], [
+            'state.required' => 'Status wajib dipilih.',
+            'state.in' => 'Status tidak valid.',
+        ]);
+
+        $item->load('restockList');
+        $list = $item->restockList;
+
+        if ($list->status === 'closed') {
+            throw ValidationException::withMessages([
+                'list' => 'Daftar belanja hari ini sudah ditutup.',
+            ]);
+        }
+
+        $user = $request->user();
+
+        $item->state = $validated['state'];
+        $item->state_changed_at = now();
+        $item->state_changed_by = $user->id;
+        $item->save();
+
+        $message = match ($validated['state']) {
+            'bought' => 'Barang ditandai sudah dibeli.',
+            'unavailable' => 'Barang ditandai tidak ada.',
+            default => 'Barang dikembalikan ke belum dibeli.',
+        };
+
+        return back()->with('success', $message);
+    }
+
+    public function close(Request $request)
+    {
+        $list = RestockList::query()->firstOrCreate(
+            ['list_date' => today()],
+            ['status' => 'open'],
+        );
+
+        if ($list->status === 'closed') {
+            throw ValidationException::withMessages([
+                'list' => 'Daftar belanja hari ini sudah ditutup.',
+            ]);
+        }
+
+        $user = $request->user();
+
+        $list->status = 'closed';
+        $list->closed_at = now();
+        $list->closed_by = $user->id;
+        $list->save();
+
+        return back()->with('success', 'Daftar belanja ditutup.');
+    }
+
+    public function lowStock(Request $request, StockAlertService $stockAlertService)
+    {
+        $list = RestockList::query()->firstOrCreate(
+            ['list_date' => today()],
+            ['status' => 'open'],
+        );
+
+        if ($list->status === 'closed') {
+            throw ValidationException::withMessages([
+                'list' => 'Daftar belanja hari ini sudah ditutup.',
+            ]);
+        }
+
+        $productIds = $stockAlertService->alertProductIds();
+        $threshold = $stockAlertService->threshold();
+
+        if ($productIds === []) {
+            return back()->with('success', 'Tidak ada barang stok menipis yang perlu ditambahkan.');
+        }
+
+        $candidates = Product::query()
+            ->whereIn('id', $productIds)
+            ->where('is_active', true)
+            ->where('stock', '<=', $threshold)
+            ->orderBy('title')
+            ->get();
+
+        $existingProductIds = RestockListItem::query()
+            ->where('restock_list_id', $list->id)
+            ->whereNotNull('product_id')
+            ->pluck('product_id')
+            ->flip();
+
+        $user = $request->user();
+        $added = 0;
+
+        foreach ($candidates as $product) {
+            if ($existingProductIds->has($product->id)) {
+                continue;
+            }
+
+            RestockListItem::query()->create([
+                'restock_list_id' => $list->id,
+                'product_id' => $product->id,
+                'name' => $product->title,
+                'unit' => $product->unit,
+                'qty' => 1,
+                'state' => 'pending',
+                'created_by' => $user->id,
+            ]);
+
+            $existingProductIds->put($product->id, true);
+            $added++;
+        }
+
+        if ($added === 0) {
+            return back()->with('success', 'Tidak ada barang stok menipis yang perlu ditambahkan.');
+        }
+
+        return back()->with(
+            'success',
+            $added . ' barang dari stok menipis ditambahkan.',
+        );
     }
 
     private function serializeItem(RestockListItem $item, $user): array

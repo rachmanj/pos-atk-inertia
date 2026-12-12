@@ -1,4 +1,4 @@
-Status: fase 1 dikerjakan (izin mulai 11 Des 2026) — default yang dipakai karena dua konfirmasi belum dijawab: nama menu "Daftar Belanja" & batas stok menipis = setting `stock_alert.threshold` (10).
+Status: fase 1 & fase 2 SELESAI & terverifikasi (12 Des 2026) — commit 0a45cb1 (fase 1) & commit fase 2 di bawah; BELUM di-deploy ke VPS produksi. Default terpakai: menu "Daftar Belanja", batas stok menipis = setting stock_alert.threshold (10).
 
 # Spec: Daftar Belanja (catatan barang yang akan dibeli)
 
